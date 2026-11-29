@@ -58,6 +58,11 @@ class Router(Protocol):
               protect: Sequence[LatLon] | None = None) -> Leg | None: ...
 
 
+# How the app names itself to the outside world: OpenStreetMap services
+# (User-Agent) and every GPX file it writes (creator, metadata link).
+APP_NAME: str = "Route Gen AI"
+PROJECT_URL: str = "https://github.com/NKimball1/route-gen-ai"
+
 METERS_PER_MILE: float = 1609.344
 METERS_PER_FOOT: float = 0.3048
 

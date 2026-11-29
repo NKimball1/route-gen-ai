@@ -1,12 +1,15 @@
 """Write a RouteCandidate as a Garmin-importable GPX 1.1 track."""
 from xml.sax.saxutils import escape
 
-from routes.spec import RouteCandidate, Track
+from routes.spec import APP_NAME, PROJECT_URL, RouteCandidate, Track
 
+# The creator used to name another project; the link says where a file
+# found on a head unit or a forum post came from.
 GPX_HEADER: str = (
     '<?xml version="1.0" encoding="UTF-8"?>\n'
-    '<gpx version="1.1" creator="cycling-agentic-flow route composer" '
+    f'<gpx version="1.1" creator="{APP_NAME}" '
     'xmlns="http://www.topografix.com/GPX/1/1">\n'
+    f'  <metadata><link href="{PROJECT_URL}"><text>{APP_NAME}</text></link></metadata>\n'
 )
 
 

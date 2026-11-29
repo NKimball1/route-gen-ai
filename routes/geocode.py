@@ -10,14 +10,14 @@ from typing import Any
 
 import requests
 
-from routes.spec import BBox, METERS_PER_DEG_LAT, METERS_PER_DEG_LON_EQ
+from routes.spec import BBox, METERS_PER_DEG_LAT, METERS_PER_DEG_LON_EQ, PROJECT_URL
 from routes.request_gate import wait_for_nominatim
 from routes.execution import checkpoint
 
 NOMINATIM_URL: str = "https://nominatim.openstreetmap.org/search"
 # Who is asking, on every request to an OpenStreetMap service (Nominatim
 # and Overpass both require it): the app, and where to find its operator.
-USER_AGENT: str = "route-gen-ai/0.1 (+https://github.com/NKimball1/route-gen-ai)"
+USER_AGENT: str = f"route-gen-ai/0.1 (+{PROJECT_URL})"
 
 class GeocodeError(Exception):
     """Base for the two ways a place lookup fails. They are different
