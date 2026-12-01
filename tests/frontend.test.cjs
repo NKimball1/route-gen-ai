@@ -374,3 +374,23 @@ test('the gpx link saves the file without its storage ids', async () => {
   const saved = created.find(node => node.download);
   assert.equal(saved.download, 'route_40mi_ride_1_loop_brouter_edit.gpx');
 });
+
+// A candidate shows itself on the map from the keyboard too: its label is a
+// real button (the click reaches the row), and Select is still the one that
+// selects, not the first button in the row.
+test('a candidate can be shown and selected without a mouse', async () => {
+  const app = await browser();
+  const created = [];
+  app.context.document.createElement = tag => {
+    const node = {tag, style: {}, dataset: {}, append() {}, appendChild() {}, click() {},
+      querySelector() {return created.find(n => n.tag === 'button');}};
+    created.push(node); return node;
+  };
+  vm.runInContext(`showResult(${JSON.stringify(ROUTES)})`, app.context);
+  const label = created.find(node => node.className === 'label');
+  assert.equal(label.tag, 'button');
+  assert.equal(label.type, 'button');
+  app.calls.splice(0);
+  await created.find(node => node.textContent === 'select').onclick({stopPropagation() {}});
+  assert.deepEqual(app.calls.map(([url]) => url).slice(0, 1), ['/api/current']);
+});

@@ -61,7 +61,9 @@
   .cand.selected .sel { display:inline; }
   .cand.selected button.selbtn { display:none; }
   .dot { width:11px; height:11px; border-radius:50%; flex:none; }
-  .cand .label { flex:1; font-size:12.5px; }
+  .cand .label { flex:1; font-size:12.5px; text-align:left; cursor:pointer;
+                 color:inherit; background:none; border:none; padding:0; font-family:inherit; }
+  .cand .label:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .cand a, .cand button { font-size:11px; color:var(--accent); background:none;
         border:1px solid var(--line); border-radius:6px; padding:3px 7px;
         cursor:pointer; text-decoration:none; }

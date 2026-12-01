@@ -194,7 +194,10 @@ function showResult(result) {
     // labels carry user-typed text (place names) — build with textContent
     const dot = document.createElement('span');
     dot.className = 'dot'; dot.style.background = color;
-    const label = document.createElement('span');
+    // a button so the keyboard can show it on the map too; its click
+    // reaches the row's handler below
+    const label = document.createElement('button');
+    label.type = 'button'; label.title = 'show on the map';
     label.className = 'label'; label.textContent = c.label + ' ';
     const sel = document.createElement('span');
     sel.className = 'sel'; sel.textContent = '✓ selected';
@@ -224,7 +227,7 @@ function showResult(result) {
       casing.bringToFront(); line.bringToFront();
       setTimeout(restyleLines, 2500);
     };
-    row.querySelector('button').onclick = async (ev) => {
+    btn.onclick = async (ev) => {
       ev.stopPropagation();
       if (sending) return;
       try {
