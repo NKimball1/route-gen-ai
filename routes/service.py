@@ -258,7 +258,7 @@ def _router_preflight() -> str | None:
 
 def _route_row(path: str, label: str | None = None) -> CandidateOut:
     from routes.preview import _parse_desc, _parse_gpx
-    return {"label": label or f"{os.path.basename(path)} - {_parse_desc(path) or ''}",
+    return {"label": label or f"{storage.route_title(path)} - {_parse_desc(path) or ''}",
             "gpx": path, "latlngs": _downsample(_parse_gpx(path))}
 
 
@@ -266,7 +266,7 @@ def undo_request(workdir: str) -> ServiceResult:
     previous = storage.undo(workdir)
     if previous is None:
         return {"kind": "edit", "ok": False, "summary": "Nothing to undo - this is the earliest version.", "candidates": []}
-    return {"kind": "edit", "ok": True, "summary": f"Undone - back to {os.path.basename(previous)}.",
+    return {"kind": "edit", "ok": True, "summary": f"Undone - back to {storage.route_title(previous)}.",
             "candidates": [_route_row(previous)]}
 
 
@@ -330,7 +330,7 @@ def _edit_request(edit: dict[str, Any], current: str | None,
     down = _router_preflight()
     if down:
         return {"kind": "edit", "ok": False, "summary": down,
-                "candidates": [_route_row(current, f"unchanged: {os.path.basename(current)}")]}
+                "candidates": [_route_row(current, f"unchanged: {storage.route_title(current)}")]}
     source = current
     if edit["revert_first"] and storage.last_edit_changed(workdir):
         parent = storage.predecessor(current)
@@ -352,7 +352,7 @@ def _edit_request(edit: dict[str, Any], current: str | None,
         # A failed correction is transactional: neither the selection nor
         # the displayed geometry moves to the proposed predecessor.
         return {"kind": "edit", "ok": False, "summary": message,
-                "candidates": [_route_row(current, f"unchanged: {os.path.basename(current)}")]}
+                "candidates": [_route_row(current, f"unchanged: {storage.route_title(current)}")]}
     return {"kind": "edit", "ok": ok, "summary": message,
             "warnings": [message] if ok == "partial" else [],
             "candidates": [_route_row(out), _route_row(source, "original route")]}

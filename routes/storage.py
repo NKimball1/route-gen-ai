@@ -238,6 +238,18 @@ def without_ids(name: str) -> str:
     return STORAGE_ID_RE.sub("", name)
 
 
+def route_title(path: str) -> str:
+    """What the rider calls a saved route: its GPX name, which Garmin shows
+    as the course name, else its file name without the storage ids."""
+    from routes.gpx_in import decode_gpx, track_name
+    try:
+        with open(path, "rb") as f:
+            name = track_name(decode_gpx(f.read()))
+    except (OSError, ValueError):
+        name = None
+    return name or without_ids(os.path.splitext(os.path.basename(path))[0])
+
+
 def publish(path: str, workdir: str = DEFAULT_WORKDIR) -> None:
     """Select a new artifact while preserving the previous selection."""
     with transaction(workdir):
