@@ -6,6 +6,7 @@ Usage:
 Writes output/routes/preview.html (open it in a browser; needs internet for
 map tiles). Distance/ascent shown are recomputed from the GPX points.
 """
+import html
 import json
 import math
 import os
@@ -89,7 +90,8 @@ def _stats(points: Track) -> tuple[float, float]:
 def _parse_desc(path: str) -> str | None:
     with open(path, "rb") as f:
         m = re.search(r"<desc>([^<]+)</desc>", decode_gpx(f.read()))
-    return m.group(1) if m else None
+    # as written: the file has it XML-escaped ("Park St &amp; Regent St")
+    return html.unescape(m.group(1)) if m else None
 
 
 def build_preview(gpx_paths: list[str], out_path: str) -> None:
