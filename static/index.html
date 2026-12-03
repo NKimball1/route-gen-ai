@@ -43,6 +43,8 @@
   #go:disabled { opacity:.5; cursor:wait; }
   #hints { font-size:11.5px; color:var(--dim); margin-top:8px; }
   #hints code { color:var(--ink); }
+  #hints kbd { font:10.5px ui-monospace,monospace; color:var(--ink);
+               border:1px solid var(--line); border-radius:4px; padding:0 4px; }
   #banner { display:none; margin:0; padding:10px 16px; font-size:13px;
             border-bottom:1px solid var(--line); }
   #banner.ok { display:block; background:#12351f; color:#7ee2a8;
@@ -95,13 +97,14 @@
   <div id="askbox">
     <label for="intent">Operation</label>
     <select id="intent"><option value="auto">Interpret my request</option><option value="route">New route</option><option value="edit_route">Edit selected route</option><option value="interval_spot">Find interval spot</option></select>
-    <textarea id="ask" aria-label="Ride request" placeholder="give me a 40 mile loop from home, not much climbing&#10;&#10;find a flat spot for 2x20 within 30 min&#10;&#10;detour around Pheasant Branch, use roads"></textarea>
-    <button id="go">Send</button>
+    <textarea id="ask" aria-label="Ride request" aria-keyshortcuts="Control+Enter Meta+Enter" placeholder="give me a 40 mile loop from home, not much climbing&#10;&#10;find a flat spot for 2x20 within 30 min&#10;&#10;detour around Pheasant Branch, use roads"></textarea>
+    <button id="go" title="Send (Ctrl+Enter)">Send</button>
     <button id="cancelbtn" hidden title="stop the running request"
         style="width:100%; margin-top:6px; padding:7px; background:#3b2c12;
         color:#ffd8a8; border:0; border-radius:8px; cursor:pointer;">
       Cancel</button>
-    <div id="hints">Routes, interval spots, and edits all go in the same box.
+    <div id="hints"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> sends.
+      Routes, interval spots, and edits all go in the same box.
       The <b>selected</b> route (✓) is what "detour around X" requests
       modify and what you'd ride — the top result is selected automatically.</div>
   </div>

@@ -11,7 +11,8 @@ async function browser(onLoad, stored = {}) {
   const nodes = new Map();
   function element() {
     return {value: '', textContent: '', disabled: false, hidden: true, style: {}, dataset: {},
-      classList: {add() {}, remove() {}, toggle() {}}, focus() {}, addEventListener() {},
+      classList: {add() {}, remove() {}, toggle() {}}, focus() {},
+      listeners: {}, addEventListener(type, fn) {this.listeners[type] = fn;},
       appendChild() {}, append() {}, click() {}, querySelector() {return element();}};
   }
   const calls = [], prompts = [], values = new Map(Object.entries(stored));
@@ -393,4 +394,18 @@ test('a candidate can be shown and selected without a mouse', async () => {
   app.calls.splice(0);
   await created.find(node => node.textContent === 'select').onclick({stopPropagation() {}});
   assert.deepEqual(app.calls.map(([url]) => url).slice(0, 1), ['/api/current']);
+});
+
+// The shortcut the page promises: Ctrl+Enter or Cmd+Enter sends, a plain
+// Enter is left to start a new line in the request.
+test('ctrl or cmd with Enter sends the request; Enter alone does not', async () => {
+  const app = await browser();
+  const ask = app.nodes.get('ask');
+  ask.value = 'give me a 20 mile loop from the Capitol';
+  const asks = () => app.calls.filter(([url]) => url === '/api/ask').length;
+  ask.listeners.keydown({key: 'Enter'});
+  assert.equal(asks(), 0);
+  ask.listeners.keydown({key: 'Enter', ctrlKey: true});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(asks(), 1);
 });
