@@ -5,6 +5,7 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
             {attribution:'&copy; OpenStreetMap'}).addTo(map);
 let candLayers = [];   // [{gpx, casing, line}]
 let currentPath = null;
+let currentTitle = null;  // what the header shows: the path holds the session id
 
 // per-browser session id: isolates this user's routes and current-route
 // state from everyone else's on a shared server
@@ -89,13 +90,15 @@ function restyleLines() {
 async function refreshCurrent() {
   const r = await apiFetch('/api/current').then(r => r.json());
   currentPath = r.current || null;
+  currentTitle = r.title || null;
   markSelected();
   return r;
 }
 // Show which route is selected, as last read from the server.
 function markSelected() {
   document.getElementById('current').textContent =
-      currentPath ? 'selected route: ' + currentPath : 'no route selected yet';
+      currentPath ? 'selected route: ' + (currentTitle || downloadName(currentPath))
+                  : 'no route selected yet';
   document.querySelectorAll('.cand').forEach(row => {
     row.classList.toggle('selected',
         norm(row.dataset.gpx) === norm(currentPath));

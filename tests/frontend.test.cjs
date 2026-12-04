@@ -409,3 +409,12 @@ test('ctrl or cmd with Enter sends the request; Enter alone does not', async () 
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(asks(), 1);
 });
+
+// The header names the selected route; its path holds the session id,
+// which is the key to the rider's routes.
+test('the header names the selected route, not its path', async () => {
+  const app = await browser(async () => ({ok: true, status: 200, json: async () => (
+    {current: 'output/sessions/f0e1d2c3/upload_Lake_Loop_' + 'af'.repeat(16) + '.gpx',
+     title: 'Lake Loop', candidates: []})}));
+  assert.equal(app.nodes.get('current').textContent, 'selected route: Lake Loop');
+});

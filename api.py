@@ -412,11 +412,22 @@ def job(job_id: str, session: Session = Depends(authorized_session)) -> dict[str
         record = JOBS.get(job_id)
         if record is None or record["sid"] != session.sid:
             return JSONResponse({"error": "no such job"}, status_code=404)
-        result: dict[str, Any] = {"status": record["status"], "log": record["buf"].getvalue()}
+        result: dict[str, Any] = {"status": record["status"],
+                                  "log": _without_session_dir(record["buf"].getvalue(), session)}
         if record["status"] == "done":
             result["result"] = dict(record["result"] or {})
             result["result"].pop("log", None)
         return result
+
+
+def _without_session_dir(log: str, session: Session) -> str:
+    """The log names the files it writes, and a session's folder is named for
+    its id -- the key to its routes, which a screenshot of the page would
+    hand out. Keep just the file names."""
+    for folder in (os.path.abspath(session.workdir), session.workdir):  # longest first
+        for sep in ("\\", "/"):
+            log = log.replace(folder.replace("\\", sep).replace("/", sep) + sep, "")
+    return log.replace(session.sid, "<session>")
 
 
 def download_name(path: str) -> str:
@@ -450,7 +461,9 @@ def get_current(session: Session = Depends(authorized_session)) -> dict[str, Any
     if current and storage.owned_path(current, session.workdir):
         from routes.service import _route_row
         candidates = [_route_row(current)]
-    return {"current": current if candidates else None, "candidates": candidates}
+    # the header shows the route's name: its path holds the session id
+    return {"current": current if candidates else None, "candidates": candidates,
+            "title": storage.route_title(current) if current and candidates else None}
 
 
 @app.post("/api/undo", response_model=None)
