@@ -205,13 +205,16 @@ function showResult(result) {
     const sel = document.createElement('span');
     sel.className = 'sel'; sel.textContent = '✓ selected';
     label.appendChild(sel);
-    const dl = document.createElement('a');
-    dl.href = '/api/gpx?path=' + encodeURIComponent(c.gpx);
+    // a button, not a link: the address holds the session id, which a
+    // hover or "Copy link address" would show, and it can't download
+    // without the session header anyway
+    const dl = document.createElement('button');
+    dl.type = 'button';
     dl.title = 'download for your Garmin'; dl.textContent = 'gpx';
     dl.onclick = async event => {
       event.preventDefault(); event.stopPropagation();
       try {
-        const response = await apiFetch(dl.href);
+        const response = await apiFetch('/api/gpx?path=' + encodeURIComponent(c.gpx));
         const url = URL.createObjectURL(await response.blob());
         const download = document.createElement('a');
         download.href = url; download.download = downloadName(c.gpx);

@@ -418,3 +418,27 @@ test('the header names the selected route, not its path', async () => {
      title: 'Lake Loop', candidates: []})}));
   assert.equal(app.nodes.get('current').textContent, 'selected route: Lake Loop');
 });
+
+// The gpx control carries no address: its path holds the session id, which
+// a hover shows in the status bar and "Copy link address" hands out -- and
+// the address alone can't download (it needs the session header).
+test('the gpx control downloads without showing a link to the session', async () => {
+  const app = await browser();
+  const created = [];
+  app.context.document.createElement = tag => {
+    const node = {tag, style: {}, dataset: {}, append() {}, appendChild() {}, click() {}, querySelector() {return {};}};
+    created.push(node); return node;
+  };
+  app.context.Blob = Blob;
+  const gpx = 'output/sessions/f0e1d2c3/loop_' + '3f'.repeat(16) + '.gpx';
+  vm.runInContext(`showResult(${JSON.stringify({candidates: [{gpx, label: 'Loop', latlngs: [[43.07, -89.38]]}]})})`, app.context);
+  const control = created.find(node => node.textContent === 'gpx');
+  assert.equal(control.tag, 'button');
+  assert.equal(control.type, 'button');
+  assert.equal(control.href, undefined);
+  app.response(async () => ({ok: true, status: 200, blob: async () => new Blob(['<gpx/>'])}));
+  app.calls.splice(0);
+  await control.onclick({preventDefault() {}, stopPropagation() {}});
+  assert.equal(app.calls[0][0], '/api/gpx?path=' + encodeURIComponent(gpx));
+  assert.equal(created.find(node => node.download).download, 'loop.gpx');
+});
