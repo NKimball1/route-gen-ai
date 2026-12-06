@@ -44,17 +44,25 @@ def upload(client, filename, name=None):
 def test_the_routes_own_name_is_kept(client):
     saved, label = upload(client, "COURSE_8812.gpx", "Tuesday Night Worlds")
     assert saved == "Tuesday Night Worlds"
-    assert label.startswith("uploaded: Tuesday Night Worlds - ")
+    assert label.startswith("Tuesday Night Worlds - ")
 
 
 def test_without_a_name_the_filename_reads_as_typed(client):
     saved, label = upload(client, "Lake Loop.gpx")
-    assert saved == "Lake Loop" and "uploaded: Lake Loop - " in label
+    assert saved == "Lake Loop" and label.startswith("Lake Loop - ")
 
 
 def test_a_name_on_several_lines_becomes_one(client):
     saved, label = upload(client, "x.gpx", "Lake\n\t  Loop ")
     assert saved == "Lake Loop" and "\n" not in label
+
+
+def test_the_row_reads_the_same_after_a_reload(client):
+    # It read "uploaded: Lake Loop - 0.2 mi, 0 ft. " (trailing space) until
+    # a reload rebuilt it as every other row is: "Lake Loop - 0.2 mi, 0 ft (uploaded)".
+    _, label = upload(client, "Lake Loop.gpx")
+    reloaded = client.get("/api/current", headers=HEADERS).json()["candidates"][0]["label"]
+    assert label == reloaded and label.endswith("(uploaded)")
 
 
 def test_a_long_name_is_cut_short(client):

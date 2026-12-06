@@ -33,7 +33,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from routes import limits, storage
 from routes.execution import Cancellation, JobCancelled
-from routes.service import ServiceResult, _downsample, undo_request
+from routes.service import ServiceResult, _route_row, undo_request
 from routes.spec import METERS_PER_FOOT, METERS_PER_MILE
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -364,10 +364,10 @@ def _save_upload(data: bytes, filename: str, session: Session) -> dict[str, Any]
         warning = "Elevation is incomplete; climbing cannot be verified." if missing_elevation else ""
         write_track(points, name, f"{miles:.1f} mi, {ascent:.0f} ft (uploaded)", out)
         storage.publish(out, session.workdir)
+        # the row every other route gets, so a reload doesn't reword it
         return {"kind": "upload", "ok": "partial" if warning else True,
                 "summary": "Uploaded - selected for editing." + (" " + warning if warning else ""),
-                "candidates": [{"label": f"uploaded: {name} - {miles:.1f} mi, {ascent:.0f} ft. {warning}",
-                                "gpx": out, "latlngs": _downsample(points)}]}
+                "candidates": [_route_row(out)]}
 
 
 @app.post("/api/upload", response_model=None)
@@ -459,7 +459,6 @@ def get_current(session: Session = Depends(authorized_session)) -> dict[str, Any
     current = storage.current_route(session.workdir)
     candidates = []
     if current and storage.owned_path(current, session.workdir):
-        from routes.service import _route_row
         candidates = [_route_row(current)]
     # the header shows the route's name: its path holds the session id
     return {"current": current if candidates else None, "candidates": candidates,
