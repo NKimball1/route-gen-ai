@@ -10,6 +10,7 @@ import sys
 import threading
 import time
 import traceback
+import unicodedata
 import uuid
 from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass
@@ -342,6 +343,14 @@ def _route_name(raw: str) -> str:
     return name[:ROUTE_NAME_MAX_CHARS].strip() or "route"
 
 
+def _disk_name(name: str) -> str:
+    """The name on disk, which is also the download's: accents drop to their
+    letters ("Montée" -> "Montee", not "Mont_e"), and a name with no Latin
+    letters at all is "route", not "_"."""
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[^A-Za-z0-9_-]+", "_", ascii_name)[:40].strip("_") or "route"
+
+
 def _save_upload(data: bytes, filename: str, session: Session) -> dict[str, Any]:
     from routes.elevation import track_ascent
     from routes.gpx_in import decode_gpx, parse_gpx_text, track_name
@@ -356,7 +365,7 @@ def _save_upload(data: bytes, filename: str, session: Session) -> dict[str, Any]
         if len(points) < 2:
             raise HTTPException(400, "No usable track/route points found in that file.")
         name = _route_name(track_name(text) or os.path.splitext(filename)[0])
-        safe = re.sub(r"[^A-Za-z0-9_-]+", "_", name)[:40] or "route"     # on disk
+        safe = _disk_name(name)
         out = storage.artifact_path(session.workdir, f"upload_{safe}")
         miles = _cum(points)[-1] / METERS_PER_MILE
         ascent = track_ascent(points) / METERS_PER_FOOT
