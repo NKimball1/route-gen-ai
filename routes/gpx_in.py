@@ -54,18 +54,23 @@ def decode_gpx(data: bytes) -> str:
 
 def track_name(text: str) -> str | None:
     """The first track's (or route's) <name>: what Garmin calls the course.
-    None when there is none or the file can't be read."""
+    Unnamed, the file's own name stands in -- GPX 1.1 keeps it in
+    <metadata>, GPX 1.0 right under <gpx>. None when there is neither or
+    the file can't be read."""
     if "<!DOCTYPE" in text.upper() or "<!ENTITY" in text.upper():
         return None
     try:
         root = ET.fromstring(text)
     except ET.ParseError:
         return None
-    for node in root.iter():
-        if _tag(node) in ("trk", "rte"):
-            name = next((child.text for child in node if _tag(child) == "name"), None)
-            return name.strip() if name and name.strip() else None
-    return None
+
+    def own_name(node: ET.Element) -> str | None:
+        name = next((child.text for child in node if _tag(child) == "name"), None)
+        return name.strip() if name and name.strip() else None
+
+    first = next((node for node in root.iter() if _tag(node) in ("trk", "rte")), None)
+    return ((own_name(first) if first is not None else None) or own_name(root)
+            or next((own_name(child) for child in root if _tag(child) == "metadata"), None))
 
 
 def parse_gpx_text(text: str, *, strict: bool = False) -> Track:
