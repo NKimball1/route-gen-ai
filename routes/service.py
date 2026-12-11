@@ -265,7 +265,8 @@ def _route_row(path: str, label: str | None = None) -> CandidateOut:
 def undo_request(workdir: str) -> ServiceResult:
     previous = storage.undo(workdir)
     if previous is None:
-        return {"kind": "edit", "ok": False, "summary": "Nothing to undo - this is the earliest version.", "candidates": []}
+        why = "this is the earliest version" if storage.current_route(workdir) else "no route is selected yet"
+        return {"kind": "edit", "ok": False, "summary": f"Nothing to undo - {why}.", "candidates": []}
     return {"kind": "edit", "ok": True, "summary": f"Undone - back to {storage.route_title(previous)}.",
             "candidates": [_route_row(previous)]}
 
