@@ -42,3 +42,22 @@ def test_no_name_anywhere_is_none():
 def test_a_waypoints_name_is_not_the_files():
     text = gpx11(f'<wpt lat="43.0747" lon="-89.3842"><name>Capitol</name></wpt><trk>{SEG}</trk>')
     assert track_name(text) is None
+
+
+RTE = '<rtept lat="43.0747" lon="-89.3842"/><rtept lat="43.0735" lon="-89.3826"/>'
+
+
+def test_the_name_is_the_drawn_tracks_not_the_route_before_it():
+    # GPX 1.1 orders <rte> before <trk>; upload draws the track, so it names
+    # the ride after the track too (it took the planned route's name)
+    text = gpx11(f"<rte><name>Planned</name>{RTE}</rte><trk><name>Lake Loop</name>{SEG}</trk>")
+    assert track_name(text) == "Lake Loop"
+
+
+def test_a_route_alone_is_named_after_itself():
+    assert track_name(gpx11(f"<rte><name>Lake Loop</name>{RTE}</rte>")) == "Lake Loop"
+
+
+def test_an_empty_track_doesnt_name_the_route_that_is_drawn():
+    text = gpx11(f"<trk><name>Empty</name></trk><rte><name>Lake Loop</name>{RTE}</rte>")
+    assert track_name(text) == "Lake Loop"

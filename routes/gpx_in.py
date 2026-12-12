@@ -53,7 +53,7 @@ def decode_gpx(data: bytes) -> str:
 
 
 def track_name(text: str) -> str | None:
-    """The first track's (or route's) <name>: what Garmin calls the course.
+    """The drawn track's (or route's) <name>: what Garmin calls the course.
     Unnamed, the file's own name stands in -- GPX 1.1 keeps it in
     <metadata>, GPX 1.0 right under <gpx>. None when there is neither or
     the file can't be read."""
@@ -68,8 +68,14 @@ def track_name(text: str) -> str | None:
         name = next((child.text for child in node if _tag(child) == "name"), None)
         return name.strip() if name and name.strip() else None
 
-    first = next((node for node in root.iter() if _tag(node) in ("trk", "rte")), None)
-    return ((own_name(first) if first is not None else None) or own_name(root)
+    # the one parse_gpx_text draws: a track with points wins over a route
+    # (GPX 1.1 puts <rte> first), and a route over an empty track
+    tracks = [node for node in root.iter() if _tag(node) == "trk"]
+    routes = [node for node in root.iter() if _tag(node) == "rte"]
+    drawn = next((t for t in tracks if any(_tag(p) == "trkpt" for p in t.iter())), None)
+    if drawn is None:   # (an Element with no children is falsy: no `or` here)
+        drawn = routes[0] if routes else tracks[0] if tracks else None
+    return ((own_name(drawn) if drawn is not None else None) or own_name(root)
             or next((own_name(child) for child in root if _tag(child) == "metadata"), None))
 
 
