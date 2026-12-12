@@ -17,13 +17,13 @@ async function browser(onLoad, stored = {}) {
   }
   const calls = [], prompts = [], values = new Map(Object.entries(stored));
   let respond = onLoad || (async () => ({ok: true, status: 200, json: async () => ({current: null, candidates: []})}));
-  const map = {views: [], setView(...view) {this.views.push(view); return this;}, removeLayer() {}, fitBounds() {}};
+  const map = {views: [], tiles: [], setView(...view) {this.views.push(view); return this;}, removeLayer() {}, fitBounds() {}};
   const context = vm.createContext({
     document: {getElementById(id) {if (!nodes.has(id)) nodes.set(id, element()); return nodes.get(id);},
       querySelectorAll() {return [];}, createElement: element},
     localStorage: {getItem: key => values.get(key) || null, setItem: (key, value) => values.set(key, value)},
     crypto: {randomUUID: () => 'test-session'},
-    L: {map: () => map, tileLayer: () => ({addTo() {}}),
+    L: {map: () => map, tileLayer: (...args) => {map.tiles.push(args); return {addTo() {}};},
       polyline: () => ({addTo() {}, setStyle() {}, bringToFront() {},
         getBounds() {return {extend() {return this;}};}})},
     fetch: async (...args) => {calls.push(args); return respond(...args);},
@@ -441,4 +441,13 @@ test('the gpx control downloads without showing a link to the session', async ()
   await control.onclick({preventDefault() {}, stopPropagation() {}});
   assert.equal(app.calls[0][0], '/api/gpx?path=' + encodeURIComponent(gpx));
   assert.equal(created.find(node => node.download).download, 'loop.gpx');
+});
+
+test('the map credits OpenStreetMap contributors with a link to the licence', async () => {
+  // OSM's tiles and data are ODbL: the attribution names the contributors
+  // and links to openstreetmap.org/copyright (it read only "(c) OpenStreetMap").
+  const app = await browser();
+  const [[url, options]] = app.map.tiles;
+  assert.match(url, /tile\.openstreetmap\.org/);
+  assert.match(options.attribution, /<a href="https:\/\/www\.openstreetmap\.org\/copyright">OpenStreetMap<\/a> contributors/);
 });

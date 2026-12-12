@@ -2,7 +2,7 @@ const COLORS = ['#ff6b35','#22b8cf','#94d82d','#fcc419','#e599f7','#ff8787',
                 '#74c0fc','#63e6be'];
 const map = L.map('map').setView([39.5, -95.0], 4);  // neutral until a start is set
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-            {attribution:'&copy; OpenStreetMap'}).addTo(map);
+            {attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
 let candLayers = [];   // [{gpx, casing, line}]
 let currentPath = null;
 let currentTitle = null;  // what the header shows: the path holds the session id
