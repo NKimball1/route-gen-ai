@@ -16,6 +16,15 @@ GPX = ('<?xml version="1.0" encoding="{}"?><gpx><trk><name>Café Loop</name><trk
        '<trkpt lat="43.0747" lon="-89.3842"/><trkpt lat="43.0800" lon="-89.3842"/>'
        '</trkseg></trk></gpx>')
 FIT = b"\x0e\x10\xd9\x07\x85\x00\x00\x00.FIT\x90\xff\x00\x00"
+# what Garmin Connect / TrainingPeaks and Google My Maps export: they used to
+# get "No usable track/route points found", as if the ride were empty
+TCX = ('<?xml version="1.0"?><TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/'
+       'TrainingCenterDatabase/v2"><Activities><Activity Sport="Biking"><Lap><Track><Trackpoint>'
+       '<Position><LatitudeDegrees>43.0747</LatitudeDegrees><LongitudeDegrees>-89.3842'
+       '</LongitudeDegrees></Position></Trackpoint></Track></Lap></Activity></Activities>'
+       '</TrainingCenterDatabase>').encode()
+KML = ('<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Placemark><LineString>'
+       '<coordinates>-89.3842,43.0747 -89.3826,43.0735</coordinates></LineString></Placemark></kml>').encode()
 
 
 @pytest.fixture
@@ -49,9 +58,11 @@ def test_a_file_that_mislabels_itself_is_read_as_what_it_is():
 
 @pytest.mark.parametrize("data,words", [
     (FIT, "FIT file"),
+    (TCX, "TCX file"),
+    (KML, "KML file"),
     (b"\x89PNG\r\n\x1a\n\xff\xfe\xfd", "isn't a GPX"),
     (GPX.format("no-such-encoding").encode("latin-1"), "isn't a GPX"),
-], ids=["fit", "binary", "unknown declared encoding"])
+], ids=["fit", "tcx", "kml", "binary", "unknown declared encoding"])
 def test_an_unreadable_file_gets_plain_words(client, data, words):
     response = send(client, data)
     assert response.status_code == 400

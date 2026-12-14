@@ -17,6 +17,9 @@ SEGMENT_DUPLICATE_M = 1.0
 SEGMENT_JOIN_MAX_GAP_M = 2000.0
 _DECLARED_ENCODING = re.compile(rb"""\s*<\?xml[^>]*?encoding\s*=\s*["']([A-Za-z0-9._-]+)""")
 _NOT_GPX = "That file isn't a GPX we can read. Export the ride as GPX and use that instead."
+# Other XML formats riders have on hand, by root element: Garmin Connect and
+# TrainingPeaks export TCX, Google My Maps and Earth export KML.
+_OTHER_FORMATS = {"TrainingCenterDatabase": "TCX", "kml": "KML"}
 
 
 def _tag(element: ET.Element) -> str:
@@ -87,7 +90,8 @@ def parse_gpx_text(text: str, *, strict: bool = False) -> Track:
     rides. When a file carries both a track and a route (some exporters
     write the same ride twice), the track wins. DTDs/entities are never
     accepted. Strict
-    upload mode also refuses invalid points instead of bridging over them.
+    upload mode also refuses invalid points instead of bridging over them,
+    and names a TCX or KML file for what it is.
     """
     if "<!DOCTYPE" in text.upper() or "<!ENTITY" in text.upper():
         raise ValueError("GPX documents containing DTDs or entities are not supported.")
@@ -98,6 +102,9 @@ def parse_gpx_text(text: str, *, strict: bool = False) -> Track:
             root = ET.fromstring("<gpx>" + text + "</gpx>")
         except ET.ParseError:
             return []
+    other = _OTHER_FORMATS.get(_tag(root))
+    if strict and other:
+        raise ValueError(f"That's a {other} file. Export the ride as GPX and use that instead.")
     containers = [node for node in root.iter() if _tag(node) == "trkseg"
                   and any(_tag(n) == "trkpt" for n in node.iter())]
     if not containers:
