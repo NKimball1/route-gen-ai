@@ -132,7 +132,9 @@ const startInput = document.getElementById('start');
 // Enter and the Set button each also fire 'change' (the box commits or loses
 // focus): the place already being looked up is not looked up again.
 let startInFlight = null;
-async function applyStart(place) {
+// A start the rider sets says which place it matched ("Springfield" has
+// a dozen); one looked up on load stays quiet.
+async function applyStart(place, {announce = true} = {}) {
   if (place === startInFlight) return false;
   startInFlight = place;
   try {
@@ -143,6 +145,7 @@ async function applyStart(place) {
     startInput.value = place;
     startInput.classList.remove('unset');
     map.setView([g.lat, g.lon], 11);
+    if (announce && g.name) banner('Start: ' + g.name, true);
     return true;
   } finally { startInFlight = null; }
 }
@@ -169,7 +172,7 @@ if (savedAt) {
   startInput.value = savedStart;
   startInput.classList.remove('unset');
   map.setView(savedAt, 11);
-} else if (savedStart) { applyStart(savedStart).catch(reportError); }
+} else if (savedStart) { applyStart(savedStart, {announce: false}).catch(reportError); }
 else { startInput.classList.add('unset'); startInput.focus(); }
 
 function showResult(result) {

@@ -130,6 +130,24 @@ test('a different start, or the same one later, is still looked up', async () =>
   assert.equal(geocodes(app), 3);
 });
 
+// The lookup's match was thrown away: typing "Springfield" moved the map
+// to one of a dozen Springfields without saying which.
+test('setting a start says which place it found', async () => {
+  const app = await browser();
+  app.response(async () => ({ok: true, status: 200, json: async () =>
+    ({lat: 39.8, lon: -89.6, name: 'Springfield, Sangamon County, Illinois, United States'})}));
+  app.nodes.get('start').value = 'Springfield';
+  await app.nodes.get('setstart').onclick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(app.context.document.getElementById('banner').textContent,
+               'Start: Springfield, Sangamon County, Illinois, United States');
+});
+
+test('a start looked up on load stays quiet', async () => {
+  const app = await browser(async () => PLACE, {rg_start: 'Monona Terrace, Madison WI'});
+  assert.equal(app.context.document.getElementById('banner').textContent, '');
+});
+
 
 // A poll that got no answer at all (fetch rejects: Wi-Fi drop, phone
 // switching networks) ended the wait for good: error banner, controls
