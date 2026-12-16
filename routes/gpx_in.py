@@ -17,6 +17,7 @@ SEGMENT_DUPLICATE_M = 1.0
 SEGMENT_JOIN_MAX_GAP_M = 2000.0
 _DECLARED_ENCODING = re.compile(rb"""\s*<\?xml[^>]*?encoding\s*=\s*["']([A-Za-z0-9._-]+)""")
 _NOT_GPX = "That file isn't a GPX we can read. Export the ride as GPX and use that instead."
+_DAMAGED = "That GPX file is damaged or cut short. Export or download it again and use the new copy."
 # Other XML formats riders have on hand, by root element: Garmin Connect and
 # TrainingPeaks export TCX, Google My Maps and Earth export KML.
 _OTHER_FORMATS = {"TrainingCenterDatabase": "TCX", "kml": "KML"}
@@ -91,7 +92,7 @@ def parse_gpx_text(text: str, *, strict: bool = False) -> Track:
     write the same ride twice), the track wins. DTDs/entities are never
     accepted. Strict
     upload mode also refuses invalid points instead of bridging over them,
-    and names a TCX or KML file for what it is.
+    and says when the file is damaged, or is TCX or KML instead.
     """
     if "<!DOCTYPE" in text.upper() or "<!ENTITY" in text.upper():
         raise ValueError("GPX documents containing DTDs or entities are not supported.")
@@ -101,6 +102,8 @@ def parse_gpx_text(text: str, *, strict: bool = False) -> Track:
         try:
             root = ET.fromstring("<gpx>" + text + "</gpx>")
         except ET.ParseError:
+            if strict:
+                raise ValueError(_DAMAGED if "<gpx" in text else _NOT_GPX) from None
             return []
     other = _OTHER_FORMATS.get(_tag(root))
     if strict and other:

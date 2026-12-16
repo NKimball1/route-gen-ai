@@ -62,7 +62,9 @@ def test_a_file_that_mislabels_itself_is_read_as_what_it_is():
     (KML, "KML file"),
     (b"\x89PNG\r\n\x1a\n\xff\xfe\xfd", "isn't a GPX"),
     (GPX.format("no-such-encoding").encode("latin-1"), "isn't a GPX"),
-], ids=["fit", "tcx", "kml", "binary", "unknown declared encoding"])
+    (GPX.format("UTF-8").encode("utf-8")[:-40], "damaged or cut short"),   # an interrupted download
+    (b"lat,lon <43.0747 & -89.3842>", "isn't a GPX"),
+], ids=["fit", "tcx", "kml", "binary", "unknown declared encoding", "cut short", "not xml"])
 def test_an_unreadable_file_gets_plain_words(client, data, words):
     response = send(client, data)
     assert response.status_code == 400
