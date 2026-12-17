@@ -15,6 +15,9 @@ SEGMENT_DUPLICATE_M = 1.0
 # one ride. A bigger jump means separate rides in one file, which the rider
 # must split rather than have us draw a line across the map.
 SEGMENT_JOIN_MAX_GAP_M = 2000.0
+# A recording that stays this close to its first point never went anywhere:
+# an indoor ride, or a device left running. GPS wanders a few meters at rest.
+STANDSTILL_M = 20.0
 _DECLARED_ENCODING = re.compile(rb"""\s*<\?xml[^>]*?encoding\s*=\s*["']([A-Za-z0-9._-]+)""")
 _NOT_GPX = "That file isn't a GPX we can read. Export the ride as GPX and use that instead."
 _DAMAGED = "That GPX file is damaged or cut short. Export or download it again and use the new copy."
@@ -54,6 +57,12 @@ def decode_gpx(data: bytes) -> str:
             return data.decode(declared.group(1).decode("ascii"))
     except (UnicodeError, LookupError):
         raise ValueError(_NOT_GPX) from None
+
+
+def never_moves(points: Track) -> bool:
+    """Whether every point is in one place. Measured from the first point,
+    not along the track: GPS wander at a standstill adds up to miles."""
+    return all(_hav_m(points[0], point) <= STANDSTILL_M for point in points)
 
 
 def track_name(text: str) -> str | None:

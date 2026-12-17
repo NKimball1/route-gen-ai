@@ -353,7 +353,7 @@ def _disk_name(name: str) -> str:
 
 def _save_upload(data: bytes, filename: str, session: Session) -> dict[str, Any]:
     from routes.elevation import track_ascent
-    from routes.gpx_in import decode_gpx, parse_gpx_text, track_name
+    from routes.gpx_in import decode_gpx, never_moves, parse_gpx_text, track_name
     from routes.editing import _cum
     from routes.gpx_out import write_track
     with session_mutation(session):
@@ -364,6 +364,9 @@ def _save_upload(data: bytes, filename: str, session: Session) -> dict[str, Any]
             raise HTTPException(400, str(error)) from error
         if len(points) < 2:
             raise HTTPException(400, "No usable track/route points found in that file.")
+        if never_moves(points):
+            raise HTTPException(400, "Every point in that GPX is in the same place, like an indoor "
+                                     "ride's, so there's no route to edit. Upload one that goes somewhere.")
         name = _route_name(track_name(text) or os.path.splitext(filename)[0])
         safe = _disk_name(name)
         out = storage.artifact_path(session.workdir, f"upload_{safe}")
