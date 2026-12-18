@@ -5,6 +5,10 @@ writing Latin-1 or UTF-16 was refused, and any refusal of this kind showed
 the rider Python's own words: "'utf-8' codec can't decode byte 0xe9 in
 position 62: invalid continuation byte".
 """
+import gzip
+import io
+import zipfile
+
 from fastapi.testclient import TestClient
 import pytest
 
@@ -23,6 +27,12 @@ TCX = ('<?xml version="1.0"?><TrainingCenterDatabase xmlns="http://www.garmin.co
        '<Position><LatitudeDegrees>43.0747</LatitudeDegrees><LongitudeDegrees>-89.3842'
        '</LongitudeDegrees></Position></Trackpoint></Track></Lap></Activity></Activities>'
        '</TrainingCenterDatabase>').encode()
+# Strava's bulk export gzips every ride (.gpx.gz); a mailed route arrives zipped
+GZ = gzip.compress(GPX.format("UTF-8").encode())
+ZIP_BUFFER = io.BytesIO()
+with zipfile.ZipFile(ZIP_BUFFER, "w") as archive:
+    archive.writestr("ride.gpx", GPX.format("UTF-8"))
+ZIP = ZIP_BUFFER.getvalue()
 KML = ('<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Placemark><LineString>'
        '<coordinates>-89.3842,43.0747 -89.3826,43.0735</coordinates></LineString></Placemark></kml>').encode()
 
@@ -60,11 +70,13 @@ def test_a_file_that_mislabels_itself_is_read_as_what_it_is():
     (FIT, "FIT file"),
     (TCX, "TCX file"),
     (KML, "KML file"),
+    (GZ, "compressed"),
+    (ZIP, "compressed"),
     (b"\x89PNG\r\n\x1a\n\xff\xfe\xfd", "isn't a GPX"),
     (GPX.format("no-such-encoding").encode("latin-1"), "isn't a GPX"),
     (GPX.format("UTF-8").encode("utf-8")[:-40], "damaged or cut short"),   # an interrupted download
     (b"lat,lon <43.0747 & -89.3842>", "isn't a GPX"),
-], ids=["fit", "tcx", "kml", "binary", "unknown declared encoding", "cut short", "not xml"])
+], ids=["fit", "tcx", "kml", "gz", "zip", "binary", "unknown declared encoding", "cut short", "not xml"])
 def test_an_unreadable_file_gets_plain_words(client, data, words):
     response = send(client, data)
     assert response.status_code == 400

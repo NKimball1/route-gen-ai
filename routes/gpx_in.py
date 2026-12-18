@@ -45,6 +45,8 @@ def decode_gpx(data: bytes) -> str:
     that is none of these raises ValueError in words a rider can act on."""
     if data[8:12] == b".FIT":
         raise ValueError("That's a FIT file. Export the ride as GPX and use that instead.")
+    if data.startswith((b"PK\x03\x04", b"\x1f\x8b")):   # zip, gzip (Strava's .gpx.gz)
+        raise ValueError("That file is compressed (.zip or .gz). Unzip it and upload the .gpx inside.")
     try:
         if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
             return data.decode("utf-16")
