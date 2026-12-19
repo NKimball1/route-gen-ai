@@ -148,4 +148,7 @@ def parse_gpx_text(text: str, *, strict: bool = False) -> Track:
             if gap <= SEGMENT_DUPLICATE_M:
                 segment = segment[1:]
         points.extend(segment)
+    if strict and not points and any(_tag(node) == "wpt" for node in root.iter()):
+        raise ValueError("That GPX only marks places (waypoints), with no track or route "
+                         "between them. Export the route or ride itself as GPX.")
     return points

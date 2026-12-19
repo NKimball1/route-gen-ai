@@ -33,6 +33,9 @@ ZIP_BUFFER = io.BytesIO()
 with zipfile.ZipFile(ZIP_BUFFER, "w") as archive:
     archive.writestr("ride.gpx", GPX.format("UTF-8"))
 ZIP = ZIP_BUFFER.getvalue()
+# a list of places (cafes, a meeting point) with nothing drawn between them
+WAYPOINTS = ('<gpx><wpt lat="43.0747" lon="-89.3842"><name>Capitol</name></wpt>'
+             '<wpt lat="43.0723" lon="-89.3811"><name>Monona Terrace</name></wpt></gpx>').encode()
 KML = ('<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Placemark><LineString>'
        '<coordinates>-89.3842,43.0747 -89.3826,43.0735</coordinates></LineString></Placemark></kml>').encode()
 
@@ -72,11 +75,12 @@ def test_a_file_that_mislabels_itself_is_read_as_what_it_is():
     (KML, "KML file"),
     (GZ, "compressed"),
     (ZIP, "compressed"),
+    (WAYPOINTS, "only marks places"),
     (b"\x89PNG\r\n\x1a\n\xff\xfe\xfd", "isn't a GPX"),
     (GPX.format("no-such-encoding").encode("latin-1"), "isn't a GPX"),
     (GPX.format("UTF-8").encode("utf-8")[:-40], "damaged or cut short"),   # an interrupted download
     (b"lat,lon <43.0747 & -89.3842>", "isn't a GPX"),
-], ids=["fit", "tcx", "kml", "gz", "zip", "binary", "unknown declared encoding", "cut short", "not xml"])
+], ids=["fit", "tcx", "kml", "gz", "zip", "waypoints only", "binary", "unknown declared encoding", "cut short", "not xml"])
 def test_an_unreadable_file_gets_plain_words(client, data, words):
     response = send(client, data)
     assert response.status_code == 400
