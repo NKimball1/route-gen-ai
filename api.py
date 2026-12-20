@@ -374,8 +374,10 @@ def _save_upload(data: bytes, filename: str, session: Session) -> dict[str, Any]
         ascent = track_ascent(points) / METERS_PER_FOOT
         missing_elevation = any(p[2] is None for p in points)
         warning = "Elevation is incomplete; climbing cannot be verified." if missing_elevation else ""
-        # without elevation "0 ft" is a guess, not a measurement
+        # without elevation "0 ft" is a guess, not a measurement -- and so is
+        # "at least 0 ft", when too few points have it to count any climbing
         climb = ("climbing unknown" if all(p[2] is None for p in points)
+                 or (missing_elevation and round(ascent) == 0)
                  else f"at least {ascent:.0f} ft" if missing_elevation else f"{ascent:.0f} ft")
         write_track(points, name, f"{miles:.1f} mi, {climb} (uploaded)", out)
         storage.publish(out, session.workdir)

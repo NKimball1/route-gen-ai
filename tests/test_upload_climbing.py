@@ -52,3 +52,11 @@ def test_some_elevation_gives_a_floor(client):
 def test_full_elevation_is_a_plain_figure(client):
     label = label_for(client, [e for _, _, e in CLIMB])
     assert "at least" not in label and "unknown" not in label and label.endswith(" ft (uploaded)")
+
+
+@pytest.mark.parametrize("elevations", [[250, None, None, None], [250, None, None, 250]],
+                         ids=["one point", "the ends only"])
+def test_too_little_elevation_to_count_any_climbing_is_unknown(client, elevations):
+    # "at least 0 ft" is true of every route and reads as "flat"
+    label = label_for(client, elevations)
+    assert "climbing unknown" in label and "0 ft" not in label
