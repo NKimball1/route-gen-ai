@@ -16,6 +16,7 @@ import math
 import os
 import re
 import socket
+import sys
 from typing import Callable, Sequence
 
 import requests
@@ -187,11 +188,17 @@ class BRouterProvider:
             feature = resp.json()["features"][0]
         except (requests.ConnectionError, requests.Timeout):
             self.unreachable = True
-            print(f"  ROUTING SERVER UNREACHABLE at {self.base_url} — "
-                  "is BRouter running? (start_brouter.cmd)")
+            # the rider reads stdout (their job log); the operator, stderr
+            print("  The routing server didn't answer.")
+            print(f"ROUTING SERVER UNREACHABLE at {self.base_url} - "
+                  "is BRouter running? (start_brouter.cmd)", file=sys.stderr)
             return None
         except (requests.RequestException, KeyError, IndexError, ValueError) as e:
-            print(f"  brouter: request failed ({e})")
+            # HTTPError's text carries the full URL; the rider gets the status
+            response = getattr(e, "response", None)
+            reason = f"HTTP {response.status_code}" if response is not None else type(e).__name__
+            print(f"  brouter: request failed ({reason})")
+            print(f"brouter request failed: {e}", file=sys.stderr)
             return None
         props = feature["properties"]
         points: Track = [(c[1], c[0], c[2] if len(c) > 2 else None)

@@ -252,7 +252,7 @@ def _router_preflight() -> str | None:
     url = BRouterProvider().base_url
     if brouter_reachable(url):
         return None
-    print(f"Preflight: routing server unreachable at {url}")
+    print(f"Preflight: routing server unreachable at {url}", file=sys.stderr)   # operator's
     return ROUTER_DOWN_MSG
 
 
