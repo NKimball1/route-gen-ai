@@ -77,10 +77,10 @@ def test_nothing_unprintable_reaches_the_file():
 
 
 @pytest.mark.parametrize("name, downloaded", [
-    ("Montée du Galibier", "upload_Montee_du_Galibier.gpx"),   # was Mont_e_du_Galibier
-    ("Café Racer", "upload_Cafe_Racer.gpx"),                   # was Caf_Racer
-    ("環島一周", "upload_route.gpx"),                           # was upload__.gpx
-    ("Lake Loop!", "upload_Lake_Loop.gpx"),                    # was Lake_Loop_
+    ("Montée du Galibier", "Montee_du_Galibier.gpx"),   # was Mont_e_du_Galibier
+    ("Café Racer", "Cafe_Racer.gpx"),                   # was Caf_Racer
+    ("環島一周", "route.gpx"),                           # was upload__.gpx
+    ("Lake Loop!", "Lake_Loop.gpx"),                    # was Lake_Loop_
 ])
 def test_the_download_is_named_readably(client, name, downloaded):
     upload(client, "x.gpx", name)

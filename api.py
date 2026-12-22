@@ -369,7 +369,7 @@ def _save_upload(data: bytes, filename: str, session: Session) -> dict[str, Any]
                                      "ride's, so there's no route to edit. Upload one that goes somewhere.")
         name = _route_name(track_name(text) or os.path.splitext(filename)[0])
         safe = _disk_name(name)
-        out = storage.artifact_path(session.workdir, f"upload_{safe}")
+        out = storage.artifact_path(session.workdir, safe)
         miles = _cum(points)[-1] / METERS_PER_MILE
         ascent = track_ascent(points) / METERS_PER_FOOT
         missing_elevation = any(p[2] is None for p in points)
