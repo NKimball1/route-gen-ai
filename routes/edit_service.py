@@ -20,6 +20,10 @@ VIA_BUFFER_MIN_M: float = 1200.0
 # these degrees (~15 km at Midwest latitudes).
 NEAR_MARGIN_LAT_DEG: float = 0.15
 NEAR_MARGIN_LON_DEG: float = 0.2
+ROUTER_DIED_MSG: str = (
+    "The routing server stopped responding partway through this edit, so the "
+    "route is unchanged. Nothing is wrong with your request — try it again "
+    "once the server is back.")
 
 
 def normalize_places(place: str | None, places: list[str] | None
@@ -40,9 +44,14 @@ def run_edit(route_path: str, place: str | None = None,
              connect_return: bool = False,
              places: list[str] | None = None
              ) -> tuple[str | None, str, Outcome]:
+    provider = BRouterProvider(profile=profile)
     with transaction(out_dir):
-        return _run_edit(route_path, place, radius_m, mode, profile, out_dir,
-                         miles_delta, connect_return, places)
+        out, message, ok = _run_edit(route_path, place, radius_m, mode, provider, out_dir,
+                                     miles_delta, connect_return, places)
+    # every mode reads a leg that never came back as "no way through there"
+    if out is None and getattr(provider, "unreachable", False):
+        message = ROUTER_DIED_MSG
+    return out, message, ok
 
 
 def _edit_name(route_path: str) -> str:
@@ -52,13 +61,13 @@ def _edit_name(route_path: str) -> str:
     return name if name.endswith(" edit") else f"{name} edit"
 
 
-def _run_edit(route_path: str, place: str | None = None,
-             radius_m: float = 1000.0, mode: str = "avoid",
-             profile: str | None = None, out_dir: str = OUT_DIR,
-             miles_delta: float | None = None,
-             connect_return: bool = False,
-             places: list[str] | None = None
-             ) -> tuple[str | None, str, Outcome]:
+def _run_edit(route_path: str, place: str | None,
+              radius_m: float, mode: str,
+              provider: BRouterProvider, out_dir: str,
+              miles_delta: float | None,
+              connect_return: bool,
+              places: list[str] | None
+              ) -> tuple[str | None, str, Outcome]:
     """Edit route_path. Modes: avoid, via, extend, shorten, move_start,
     move_end, anchor, connect. Returns (new GPX path or None, a
     human-readable outcome message, ok: True | "partial" | False).
@@ -71,7 +80,6 @@ def _run_edit(route_path: str, place: str | None = None,
         return None, f"Couldn't read the route file ({route_path}): {error}", False
     if not points:
         return None, f"Couldn't read the route file ({route_path}).", False
-    provider = BRouterProvider(profile=profile)
 
     # bias place lookups to the route's own neighborhood (~15 km margin)
     lats = [p[0] for p in points]
