@@ -250,6 +250,10 @@ def _run_edit(route_path: str, place: str | None,
         message += f" Couldn't locate and skipped: {', '.join(skipped)}."
         ok = "partial"
     if result.failed_detours:
+        if getattr(provider, "unreachable", False):
+            # not the roads' fault; asking again reroutes what's left
+            result.fail_reason = ("the routing server stopped responding — "
+                                  "ask again once it's back")
         message = (f"Partly done — rerouted {result.detours} section(s) "
                    f"around {place}, but {result.failed_detours} couldn't "
                    f"be ({result.fail_reason}). "

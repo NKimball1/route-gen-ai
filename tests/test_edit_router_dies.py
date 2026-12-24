@@ -65,3 +65,54 @@ def test_an_edit_the_router_refuses_still_says_what_failed(run, request_):
     # it answered (HTTP 400: no way through), so this one is about the request
     summary = run(request_, requests.HTTPError("400"))
     assert "routing server" not in summary and "unchanged" in summary
+
+
+# ---- an avoid edit that was half done when the router died ----
+
+# the ride passes on both sides, so there are two stretches to reroute
+BETWEEN = (43.0850, -89.3850, "between the two sides")
+ROAD_BOTH_SIDES = [[(43.083, -89.3900), (43.088, -89.3900)], [(43.083, -89.3800), (43.088, -89.3800)]]
+
+
+@pytest.fixture
+def half_done(monkeypatch, tmp_path):
+    route = storage.artifact_path(str(tmp_path), "lake_loop")
+    write_track(TRACK, "Lake Loop", "4 mi", route)
+    storage.publish(route, str(tmp_path))
+    _router_up(monkeypatch)
+    monkeypatch.setattr("routes.edit_service.geocode_flexible", lambda place, **kw: BETWEEN)
+    monkeypatch.setattr("routes.road_avoid.fetch_road", lambda *a, **kw: ROAD_BOTH_SIDES)
+
+    def go(place, dies):
+        legs = []
+
+        def leg(self, waypoints, avoid=None, protect=None):
+            legs.append(1)
+            if len(legs) > 1:
+                self.unreachable = dies
+                return None
+            (a, b), west = waypoints, -89.4000
+            points = [(*a, 260.0), (a[0], west, 260.0), (b[0], west, 260.0), (*b, 260.0)]
+            return {"points": points, "distance_m": 3000.0, "ascent_m": 0.0}
+        monkeypatch.setattr("routes.providers.BRouterProvider.route", leg)
+        _install_parse(monkeypatch, _parse(request_type="edit_route", address=None, route=None,
+                                           edit=edit(mode="avoid", place=place)))
+        result = service.handle_request("avoid it", workdir=str(tmp_path))
+        assert len(legs) == 2 and result["ok"] == "partial"
+        assert "rerouted 1 section(s)" in result["summary"]
+        return result["summary"]
+    return go
+
+
+@pytest.mark.parametrize("place", ["Tenney Park", "Sherman Avenue"], ids=["area", "road"])
+def test_a_half_done_avoid_says_the_router_stopped(half_done, place):
+    summary = half_done(place, dies=True)
+    assert "the routing server stopped responding" in summary
+    assert "no way around" not in summary and "still rides" not in summary
+
+
+@pytest.mark.parametrize("place, reason", [("Tenney Park", "no way around it"),
+                                           ("Sherman Avenue", "still rides")], ids=["area", "road"])
+def test_a_half_done_avoid_the_router_answered_keeps_its_reason(half_done, place, reason):
+    summary = half_done(place, dies=False)
+    assert reason in summary and "routing server" not in summary
