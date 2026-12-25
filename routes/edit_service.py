@@ -1,7 +1,7 @@
 """Application-level route editing; CLI and web share this implementation."""
 import os
 from routes.editing import (anchor_at, connect_from, detour_around, extend_route,
-                            move_endpoint, route_via, route_via_chain, shorten_route)
+                            is_connected, move_endpoint, route_via, route_via_chain, shorten_route)
 from routes.geocode import geocode_flexible
 from routes.gpx_out import write_track
 from routes.preview import _parse_gpx, build_preview
@@ -153,12 +153,15 @@ def _run_edit(route_path: str, place: str | None,
                 return None, ("The ride already starts and ends there — "
                               "nothing to change."), False
         elif mode == "connect":
+            if is_connected(points, (zlat, zlon), connect_return):
+                ends = "starts and ends" if connect_return else "starts"
+                return None, f"The ride already {ends} there — nothing to change.", False
             print(f"Connecting from: {zname}"
                   + (" (and back at the end)" if connect_return else ""))
             result = connect_from(points, (zlat, zlon), provider,
                                   with_return=connect_return)
             if result is None:
-                return None, ("Couldn't route from there to the ride — "
+                return None, ("Couldn't route between there and the ride — "
                               "the route is unchanged."), False
         else:
             # a named ROAD is a line — try its real OSM geometry first, so

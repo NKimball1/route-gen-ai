@@ -22,8 +22,8 @@ from routes.spec import (METERS_PER_DEG_LAT, METERS_PER_DEG_LON_EQ,
 # A via/waypoint target farther than this from the route is not an
 # edit -- it's a different ride (route_via, chains, road mode agree).
 MAX_TARGET_FROM_ROUTE_M: float = 8000.0
-# anchor_at skips a connecting leg shorter than this -- the ride
-# effectively already starts/ends there.
+# anchor_at and connect_from skip a connecting leg shorter than this --
+# the ride effectively already starts/ends there.
 ANCHOR_LEG_SKIP_M: float = 150.0
 # A via chain whose waypoints span more than this fraction of the ride
 # would replace most of it -- refused (ask one at a time instead).
@@ -347,19 +347,30 @@ def anchor_at(points: Track, target: LatLon,
     return _result(body, removed, added, detours=2)
 
 
+def is_connected(points: Track, addr: LatLon, with_return: bool = False) -> bool:
+    """Whether the ride already starts (and, with_return, ends) at addr."""
+    ends = [points[0], points[-1]] if with_return else [points[0]]
+    return all(_dist_m(addr, end) <= ANCHOR_LEG_SKIP_M for end in ends)
+
+
 def connect_from(points: Track, addr: LatLon, provider: Router,
                  with_return: bool = False) -> EditResult | None:
     """Prepend a leg from addr to the route's start ('ride there from my
-    place'); optionally also append the leg home from the route's end."""
-    leg_out = provider.route([addr, points[0][:2]])
-    if leg_out is None:
-        return None
-    new_pts = leg_out["points"] + points
-    added = leg_out["distance_m"]
+    place'); optionally also append the leg home from the route's end. An
+    end already at addr needs no leg; None when nothing could be added."""
+    new_pts, added, detours = points, 0.0, 0
     warnings: list[str] = []
-    detours = 1
-    if with_return:
+    if not is_connected(points, addr):
+        leg_out = provider.route([addr, points[0][:2]])
+        if leg_out is None:
+            return None
+        new_pts = leg_out["points"] + points
+        added = leg_out["distance_m"]
+        detours = 1
+    if with_return and _dist_m(points[-1], addr) > ANCHOR_LEG_SKIP_M:
         leg_back = provider.route([points[-1][:2], addr])
+        if leg_back is None and not detours:
+            return None
         if leg_back is None:
             print("  could not route the return leg — added the outbound only")
             warnings.append("The return connection could not be routed; the ride does not finish at the requested address.")
@@ -367,6 +378,8 @@ def connect_from(points: Track, addr: LatLon, provider: Router,
             new_pts = new_pts + leg_back["points"]
             added += leg_back["distance_m"]
             detours += 1
+    if not detours:
+        return None
     result = _result(new_pts, 0.0, added, detours=detours)
     result.warnings = warnings
     return result
