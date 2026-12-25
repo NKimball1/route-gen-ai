@@ -22,8 +22,8 @@ from routes.spec import (METERS_PER_DEG_LAT, METERS_PER_DEG_LON_EQ,
 # A via/waypoint target farther than this from the route is not an
 # edit -- it's a different ride (route_via, chains, road mode agree).
 MAX_TARGET_FROM_ROUTE_M: float = 8000.0
-# anchor_at and connect_from skip a connecting leg shorter than this --
-# the ride effectively already starts/ends there.
+# An end of the ride this close to a place is already there: anchor_at and
+# connect_from add no leg to it, and moving it there changes nothing.
 ANCHOR_LEG_SKIP_M: float = 150.0
 # A via chain whose waypoints span more than this fraction of the ride
 # would replace most of it -- refused (ask one at a time instead).
@@ -347,10 +347,15 @@ def anchor_at(points: Track, target: LatLon,
     return _result(body, removed, added, detours=2)
 
 
+def is_at(end: Coord, addr: LatLon) -> bool:
+    """Whether an end of the ride is, near enough, already at addr."""
+    return _dist_m(end, addr) <= ANCHOR_LEG_SKIP_M
+
+
 def is_connected(points: Track, addr: LatLon, with_return: bool = False) -> bool:
     """Whether the ride already starts (and, with_return, ends) at addr."""
     ends = [points[0], points[-1]] if with_return else [points[0]]
-    return all(_dist_m(addr, end) <= ANCHOR_LEG_SKIP_M for end in ends)
+    return all(is_at(end, addr) for end in ends)
 
 
 def connect_from(points: Track, addr: LatLon, provider: Router,
@@ -367,7 +372,7 @@ def connect_from(points: Track, addr: LatLon, provider: Router,
         new_pts = leg_out["points"] + points
         added = leg_out["distance_m"]
         detours = 1
-    if with_return and _dist_m(points[-1], addr) > ANCHOR_LEG_SKIP_M:
+    if with_return and not is_at(points[-1], addr):
         leg_back = provider.route([points[-1][:2], addr])
         if leg_back is None and not detours:
             return None

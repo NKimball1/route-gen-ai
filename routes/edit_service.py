@@ -1,7 +1,7 @@
 """Application-level route editing; CLI and web share this implementation."""
 import os
 from routes.editing import (anchor_at, connect_from, detour_around, extend_route,
-                            is_connected, move_endpoint, route_via, route_via_chain, shorten_route)
+                            is_at, is_connected, move_endpoint, route_via, route_via_chain, shorten_route)
 from routes.geocode import geocode_flexible
 from routes.gpx_out import write_track
 from routes.preview import _parse_gpx, build_preview
@@ -141,6 +141,8 @@ def _run_edit(route_path: str, place: str | None,
                               f"{place!r} — it's unchanged."), False
         elif mode in ("move_start", "move_end"):
             where = "start" if mode == "move_start" else "end"
+            if is_at(points[0 if where == "start" else -1], (zlat, zlon)):
+                return None, f"The ride already {where}s there — nothing to change.", False
             print(f"Moving the {where} to: {zname}")
             result = move_endpoint(points, (zlat, zlon), provider, at=where)
             if result is None:

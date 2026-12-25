@@ -1,9 +1,11 @@
-"""Connecting a ride to where it already starts isn't an edit.
+"""Connecting a ride to where it already starts, or moving an end to where
+it already is, isn't an edit.
 
 "Connect this to my place", asked of a ride that already leaves from there,
 answered "Done - connect ...: now 4.1 mi (+0.0 mi)" and saved an identical
 copy, so the next undo appeared to do nothing. Asking again after only the
-way home had failed saved another copy each time it failed again.
+way home had failed saved another copy each time it failed again. "Start it
+from X" and "end it at X" did the same.
 """
 import pytest
 
@@ -35,12 +37,12 @@ def connect(monkeypatch, tmp_path):
     monkeypatch.setattr(edit_service, "geocode_flexible", lambda place, **kw: (*HOME, "home"))
     monkeypatch.setattr(edit_service, "build_preview", lambda *a: None)
 
-    def go(track, router, back):
+    def go(track, router, back=False, mode="connect"):
         monkeypatch.setattr(edit_service, "BRouterProvider", lambda **kw: router)
         route = storage.artifact_path(str(tmp_path), "ride")
         write_track(track, "Ride", "2 mi", route)
         storage.publish(route, str(tmp_path))
-        out, message, ok = edit_service.run_edit(route, "home", mode="connect", connect_return=back,
+        out, message, ok = edit_service.run_edit(route, "home", mode=mode, connect_return=back,
                                                  out_dir=str(tmp_path))
         if out is None:
             assert ok is False and storage.current_route(str(tmp_path)) == route
@@ -76,3 +78,22 @@ def test_a_start_a_few_blocks_off_is_still_connected(connect):
     router = Router()
     out, _ = connect(away, router, False)
     assert out and router.legs == [[HOME, away[0][:2]]]
+
+
+@pytest.mark.parametrize("track, mode, words", [
+    (OUT_AND_ON, "move_start", "already starts there"),
+    (LOOP, "move_start", "already starts there"),
+    (OUT_AND_ON[::-1], "move_end", "already ends there"),
+    (LOOP, "move_end", "already ends there"),
+], ids=["start", "loop start", "end", "loop end"])
+def test_an_end_already_there_is_not_moved(connect, track, mode, words):
+    router = Router()
+    out, message = connect(track, router, mode=mode)
+    assert out is None and words in message and router.legs == []
+
+
+@pytest.mark.parametrize("track, mode", [(OUT_AND_ON, "move_end"), (OUT_AND_ON[::-1], "move_start")])
+def test_the_other_end_being_there_does_not_block_a_move(connect, track, mode):
+    router = Router()
+    out, message = connect(track, router, mode=mode)
+    assert out and message.startswith("Done") and len(router.legs) == 1
