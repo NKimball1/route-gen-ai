@@ -116,3 +116,53 @@ def test_a_half_done_avoid_says_the_router_stopped(half_done, place):
 def test_a_half_done_avoid_the_router_answered_keeps_its_reason(half_done, place, reason):
     summary = half_done(place, dies=False)
     assert reason in summary and "routing server" not in summary
+
+
+# ---- other edits that saved what they had when the router died ----
+
+@pytest.fixture
+def cut_short(monkeypatch, tmp_path):
+    route = storage.artifact_path(str(tmp_path), "lake_loop")
+    write_track(TRACK, "Lake Loop", "4 mi", route)
+    storage.publish(route, str(tmp_path))
+    _router_up(monkeypatch)
+    monkeypatch.setattr("routes.edit_service.geocode_flexible", lambda place, **kw: MIDDLE)
+
+    def go(request, dies):
+        legs = []
+
+        def leg(self, waypoints, avoid=None, protect=None):
+            legs.append(1)
+            if len(legs) > 1:
+                self.unreachable = dies
+                return None
+            # a little out of the way, so the first try misses the miles asked for
+            a, b = waypoints[0], waypoints[-1]
+            bow = waypoints[1] if len(waypoints) > 2 else ((a[0] + b[0]) / 2, a[1] - 0.008)
+            points = [(*a, 260.0), (*bow, 260.0), (*b, 260.0)]
+            return {"points": points, "distance_m": 2000.0, "ascent_m": 0.0}
+        monkeypatch.setattr("routes.providers.BRouterProvider.route", leg)
+        _install_parse(monkeypatch, _parse(request_type="edit_route", address=None, route=None, edit=request))
+        result = service.handle_request("edit it", workdir=str(tmp_path))
+        assert len(legs) > 1 and result["ok"] == "partial"
+        assert storage.current_route(str(tmp_path)) != route
+        return result["summary"]
+    return go
+
+
+CUT_SHORT = {"extend": (edit(miles_delta=3), "undo this and ask again"),
+             "shorten": (edit(mode="shorten", miles_delta=2), "undo this and ask again"),
+             "connect": (edit(mode="connect", place="Tenney Park", connect_return=True),
+                         "ask again once it's back to add the way home")}
+
+
+@pytest.mark.parametrize("request_, advice", CUT_SHORT.values(), ids=CUT_SHORT.keys())
+def test_an_edit_cut_short_says_the_router_stopped(cut_short, request_, advice):
+    summary = cut_short(request_, dies=True)
+    assert "routing server stopped responding" in summary and advice in summary
+
+
+@pytest.mark.parametrize("request_, advice", CUT_SHORT.values(), ids=CUT_SHORT.keys())
+def test_an_edit_the_router_answered_does_not_blame_it(cut_short, request_, advice):
+    summary = cut_short(request_, dies=False)
+    assert "routing server" not in summary and "ask again" not in summary

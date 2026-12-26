@@ -283,6 +283,11 @@ def _run_edit(route_path: str, place: str | None,
     if result.warnings:
         message = "Partly done — " + message.removeprefix("Done — ")
         message += " " + " ".join(result.warnings)
+        if getattr(provider, "unreachable", False):
+            # asking a saved "5 miles longer" again would add 5 more
+            again = ("ask again once it's back to add the way home" if mode == "connect"
+                     else "undo this and ask again once it's back")
+            message += f" The routing server stopped responding — {again}."
         ok = "partial"
     return out_path, message, ok
 
