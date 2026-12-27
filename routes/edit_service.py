@@ -61,6 +61,13 @@ def _edit_name(route_path: str) -> str:
     return name if name.endswith(" edit") else f"{name} edit"
 
 
+def _miles_change(mode: str, miles: float) -> str:
+    """'1.5 miles longer', the way the rider would say it."""
+    amount = f"{miles:.1f}".removesuffix(".0")
+    return (f"{amount} {'mile' if amount == '1' else 'miles'} "
+            f"{'longer' if mode == 'extend' else 'shorter'}")
+
+
 def _run_edit(route_path: str, place: str | None,
               radius_m: float, mode: str,
               provider: BRouterProvider, out_dir: str,
@@ -94,16 +101,15 @@ def _run_edit(route_path: str, place: str | None,
         if not miles_delta or miles_delta <= 0:
             return None, "How much longer/shorter? Give a number of miles.", False
         meters = miles_delta * METERS_PER_MILE
+        place = _miles_change(mode, miles_delta)
+        print(f"Making it about {place}")
         if mode == "extend":
-            print(f"Extending by ~{miles_delta:.0f} mi")
             result = extend_route(points, meters, provider)
         else:
-            print(f"Shortening by ~{miles_delta:.0f} mi")
             result = shorten_route(points, meters, provider)
         if result is None:
             return None, (f"Couldn't find a good way to {mode} this route "
                           "by that much — it's unchanged."), False
-        place = f"{mode} {miles_delta:.0f}mi"
     elif mode == "via" and places and len(places) > 1:
         targets, names = [], []
         for p in places:
@@ -231,9 +237,10 @@ def _run_edit(route_path: str, place: str | None,
              "shorten": "", "move_start": "start at",
              "move_end": "end at", "connect": "connect",
              "anchor": "round trip from"}
+    change = f"{verbs.get(mode, mode)} {place}".strip()
     desc = (f"{result.distance_m / METERS_PER_MILE:.1f} mi, "
             f"{result.ascent_m / METERS_PER_FOOT:.0f} ft "
-            f"(edit: {verbs.get(mode, mode)} {place})".replace(":  ", ": "))
+            f"(edit: {change})")
     write_track(result.points, _edit_name(route_path), desc, out_path)
     record_parent(out_path, route_path)
     build_preview([out_path, route_path], os.path.splitext(out_path)[0] + ".html")
@@ -247,7 +254,7 @@ def _run_edit(route_path: str, place: str | None,
     print(f"Edited route: {result.distance_m / METERS_PER_MILE:.1f} mi, "
           f"{result.ascent_m / METERS_PER_FOOT:.0f} ft, "
           f"{result.overlap_frac:.0%} repeat -> {out_path}")
-    message = (f"Done — {verbs.get(mode, mode)} {place}: now "
+    message = (f"Done — {change}: now "
                f"{result.distance_m / METERS_PER_MILE:.1f} mi "
                f"({delta / METERS_PER_MILE:+.1f} mi).")
     ok: Outcome = True
