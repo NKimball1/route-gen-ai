@@ -341,13 +341,22 @@ def _edit_request(edit: dict[str, Any], current: str | None,
     place = _home(edit["place"], home)
     places = [_home(p, home) or p for p in edit["places"]] if edit["places"] else None
     mode, delta = edit["mode"], edit["miles_delta"]
+    already = ""
     if mode in ("extend", "shorten") and not delta and edit["target_miles"]:
         distance = _cum(_parse_gpx(source))[-1] / METERS_PER_MILE
         difference = edit["target_miles"] - distance
         mode, delta = ("extend" if difference > 0 else "shorten"), abs(difference)
-    out, message, ok = run_edit(source, place, edit["radius_m"], mode=mode,
-                                out_dir=workdir, miles_delta=delta,
-                                connect_return=edit["connect_return"], places=places)
+        length = f"{distance:.1f}"          # as the ride's own label shows it
+        if source == current and length == f"{edit['target_miles']:.1f}":
+            already = f"The ride is already {length.removesuffix('.0')} miles — nothing to change."
+    out: str | None
+    ok: Outcome
+    if already:
+        out, message, ok = None, already, False
+    else:
+        out, message, ok = run_edit(source, place, edit["radius_m"], mode=mode,
+                                    out_dir=workdir, miles_delta=delta,
+                                    connect_return=edit["connect_return"], places=places)
     storage.note_outcome(workdir, out is not None)
     if out is None:
         # A failed correction is transactional: neither the selection nor
