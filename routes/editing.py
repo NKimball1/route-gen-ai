@@ -28,7 +28,6 @@ ANCHOR_LEG_SKIP_M: float = 150.0
 # A via chain whose waypoints span more than this fraction of the ride
 # would replace most of it -- refused (ask one at a time instead).
 VIA_CHAIN_MAX_SPAN_FRAC: float = 0.45
-_NO_CLOSER = "  every option lands further from the miles asked for than the ride is now"
 
 
 @dataclass
@@ -111,9 +110,6 @@ def extend_route(points: Track, add_m: float, provider: Router,
             if abs(gained - add_m) <= 0.15 * add_m:
                 break
             r *= max(0.3, min(3.0, add_m / gained))
-    if best and best[0] >= add_m:
-        print(_NO_CLOSER)
-        return None
     if best and best[0] > EDIT_DISTANCE_TOLERANCE * add_m:
         best[1].warnings.append("The extension could not meet the requested distance.")
     return best[1] if best else None
@@ -165,15 +161,13 @@ def shorten_route(points: Track, cut_m: float,
             best = cand
     if best is None:
         return None
-    if best[0] >= cut_m:
-        print(_NO_CLOSER)
-        return None
     achieved = total - best[1].distance_m
     if abs(achieved - cut_m) > EDIT_DISTANCE_TOLERANCE * cut_m:
         best[1].warnings.append("The shortening could not meet the requested distance.")
-        print(f"  could only shorten by ~{achieved / METERS_PER_MILE:.1f} mi "
-              f"(asked ~{cut_m / METERS_PER_MILE:.1f}) — the route has no bigger "
-              "cuttable detour")
+        if achieved < cut_m:
+            print(f"  could only shorten by ~{achieved / METERS_PER_MILE:.1f} mi "
+                  f"(asked ~{cut_m / METERS_PER_MILE:.1f}) — the route has no bigger "
+                  "cuttable detour")
     return best[1]
 
 

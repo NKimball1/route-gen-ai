@@ -1,6 +1,6 @@
 """Application-level route editing; CLI and web share this implementation."""
 import os
-from routes.editing import (anchor_at, connect_from, detour_around, extend_route,
+from routes.editing import (_cum, anchor_at, connect_from, detour_around, extend_route,
                             is_at, is_connected, move_endpoint, route_via, route_via_chain, shorten_route)
 from routes.geocode import geocode_flexible
 from routes.gpx_out import write_track
@@ -110,6 +110,12 @@ def _run_edit(route_path: str, place: str | None,
         if result is None:
             return None, (f"Couldn't find a good way to {mode} this route "
                           "by that much — it's unchanged."), False
+        moved = abs(result.distance_m - _cum(points)[-1])
+        if moved >= 2 * meters:     # further from what was asked than the ride is now
+            return None, (f"Couldn't make it just {place}: the closest option found is "
+                          f"{_miles_change(mode, moved / METERS_PER_MILE)} "
+                          f"({result.distance_m / METERS_PER_MILE:.1f} mi in all). The route is "
+                          "unchanged — ask for that if it suits you."), False
     elif mode == "via" and places and len(places) > 1:
         targets, names = [], []
         for p in places:
