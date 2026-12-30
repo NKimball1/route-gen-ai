@@ -46,10 +46,10 @@ def total(monkeypatch, tmp_path):
     monkeypatch.setattr("routes.providers.BRouterProvider.route",
                         lambda self, *a, **kw: router.route(*a, **kw))
 
-    def go(miles, detour=0.0):
+    def go(miles=None, detour=0.0, **request):
         router.detour = detour
         _install_parse(monkeypatch, _parse(request_type="edit_route", address=None, route=None,
-                                           edit=edit(target_miles=miles)))
+                                           edit=edit(target_miles=miles, **request)))
         result = service.handle_request("make it", workdir=str(tmp_path))
         return result, storage.current_route(str(tmp_path)) != route, router.legs
     return go
@@ -88,3 +88,17 @@ def test_a_real_change_of_length_still_happens(total, target):
     result, saved, _ = total(target)
     assert saved
     assert abs(length(result) - target) < 1
+
+
+@pytest.mark.parametrize("miles", [23, 40], ids=["nearly all of it", "more than there is"])
+def test_cutting_nearly_the_whole_ride_says_why_not(total, miles):
+    result, saved, legs = total(mode="shorten", miles_delta=miles)
+    summary = result["summary"]
+    assert not saved and legs == 0 and "unchanged" in summary
+    assert f"{miles} miles" in summary and "24.4 miles now" in summary and "1.9" in summary
+    assert "good way" not in summary
+
+
+def test_cutting_most_of_the_ride_is_still_allowed(total):
+    _, saved, legs = total(mode="shorten", miles_delta=15)
+    assert saved and legs

@@ -1,6 +1,6 @@
 """Application-level route editing; CLI and web share this implementation."""
 import os
-from routes.editing import (_cum, anchor_at, connect_from, detour_around, extend_route,
+from routes.editing import (MIN_SHORTENED_M, _cum, anchor_at, connect_from, detour_around, extend_route,
                             is_at, is_connected, move_endpoint, route_via, route_via_chain, shorten_route)
 from routes.geocode import geocode_flexible
 from routes.gpx_out import write_track
@@ -102,6 +102,12 @@ def _run_edit(route_path: str, place: str | None,
             return None, "How much longer/shorter? Give a number of miles.", False
         meters = miles_delta * METERS_PER_MILE
         place = _miles_change(mode, miles_delta)
+        length = _cum(points)[-1]
+        if mode == "shorten" and length - meters < MIN_SHORTENED_M:
+            return None, (f"Making it {place} would leave almost no ride: it's "
+                          f"{length / METERS_PER_MILE:.1f} miles now, and edits "
+                          f"stop at about {MIN_SHORTENED_M / METERS_PER_MILE:.1f}. "
+                          "The route is unchanged."), False
         print(f"Making it about {place}")
         if mode == "extend":
             result = extend_route(points, meters, provider)
@@ -110,7 +116,7 @@ def _run_edit(route_path: str, place: str | None,
         if result is None:
             return None, (f"Couldn't find a good way to {mode} this route "
                           "by that much — it's unchanged."), False
-        moved = abs(result.distance_m - _cum(points)[-1])
+        moved = abs(result.distance_m - length)
         if moved >= 2 * meters:     # further from what was asked than the ride is now
             return None, (f"Couldn't make it just {place}: the closest option found is "
                           f"{_miles_change(mode, moved / METERS_PER_MILE)} "

@@ -28,6 +28,8 @@ ANCHOR_LEG_SKIP_M: float = 150.0
 # A via chain whose waypoints span more than this fraction of the ride
 # would replace most of it -- refused (ask one at a time instead).
 VIA_CHAIN_MAX_SPAN_FRAC: float = 0.45
+# Shortening never aims for a ride shorter than this.
+MIN_SHORTENED_M: float = 3000.0
 
 
 @dataclass
@@ -123,7 +125,7 @@ def shorten_route(points: Track, cut_m: float,
     cum = _cum(points)
     total = cum[-1]
     target = total - cut_m
-    if target < 3000:
+    if target < MIN_SHORTENED_M:
         print("  that would leave almost no ride — not shortening")
         return None
     best: tuple[float, EditResult] | None = None  # (distance miss, result)
