@@ -6,7 +6,7 @@ from routes.geocode import geocode_flexible
 from routes.gpx_out import write_track
 from routes.preview import _parse_gpx, build_preview
 from routes.providers import BRouterProvider
-from routes.spec import METERS_PER_FOOT, METERS_PER_MILE, Outcome
+from routes.spec import METERS_PER_FOOT, METERS_PER_MILE, LatLon, Outcome, Track
 from routes.storage import (artifact_path, record_parent, select_route, transaction, note_outcome,
                             route_title)
 from routes.geometry import waypoints_in_order, segment_projection
@@ -16,6 +16,8 @@ from routes.policy import (WAYPOINT_TOLERANCE_M, ROAD_LOOKUP_RADIUS_M,
 OUT_DIR: str = os.path.join("output", "routes")
 # Via edits need room to leave and rejoin the route around the target.
 VIA_BUFFER_MIN_M: float = 1200.0
+# A via edit has to bring the ride at least this much nearer to a place.
+NEARER_M: float = 5.0
 # Place lookups are biased to the route's neighborhood: bbox padded by
 # these degrees (~15 km at Midwest latitudes).
 NEAR_MARGIN_LAT_DEG: float = 0.15
@@ -61,6 +63,18 @@ def _edit_name(route_path: str) -> str:
     return name if name.endswith(" edit") else f"{name} edit"
 
 
+def _nearest_m(points: Track, place: LatLon) -> float:
+    return min(segment_projection(place, a, b)[0] for a, b in zip(points, points[1:]))
+
+
+def _already_passes(before: Track, after: Track, places: list[LatLon]) -> bool:
+    """Whether the ride already visited these places, in order, and the
+    rerouted one gets no nearer to any of them. Being close isn't enough:
+    a bike path can run 20 m beside the road the rider wants off."""
+    return (waypoints_in_order(before, places, WAYPOINT_TOLERANCE_M)
+            and all(_nearest_m(before, p) - _nearest_m(after, p) < NEARER_M for p in places))
+
+
 def _miles_change(mode: str, miles: float) -> str:
     """'1.5 miles longer', the way the rider would say it."""
     amount = f"{miles:.1f}".removesuffix(".0")
@@ -97,6 +111,7 @@ def _run_edit(route_path: str, place: str | None,
             max(lons) + NEAR_MARGIN_LON_DEG)
 
     skipped: list[str] = []
+    names: list[str] = []
     if mode in ("extend", "shorten"):
         if not miles_delta or miles_delta <= 0:
             return None, "How much longer/shorter? Give a number of miles.", False
@@ -123,7 +138,7 @@ def _run_edit(route_path: str, place: str | None,
                           f"({result.distance_m / METERS_PER_MILE:.1f} mi in all). The route is "
                           "unchanged — ask for that if it suits you."), False
     elif mode == "via" and places and len(places) > 1:
-        targets, names = [], []
+        targets = []
         for p in places:
             try:
                 zlat, zlon, zname = geocode_flexible(p, near=near)
@@ -236,14 +251,20 @@ def _run_edit(route_path: str, place: str | None,
                 return None, (f"The route never passes through {place!r} — "
                               "nothing to change."), False
 
+    if mode == "via":
+        requested = targets if places and len(places) > 1 else [(zlat, zlon)]
+        if _already_passes(points, result.points, requested):
+            message = f"The ride already goes past {' and '.join(names or [str(place)])} — nothing to change."
+            if skipped:
+                message += f" Couldn't locate and skipped: {', '.join(skipped)}."
+            return None, message, False
+        if not waypoints_in_order(result.points, requested, WAYPOINT_TOLERANCE_M):
+            result.warnings.append("The routed geometry did not visit every requested waypoint in order.")
+
     os.makedirs(out_dir, exist_ok=True)
     base = os.path.basename(route_path).rsplit(".", 1)[0]
     base = base.split("_edit")[0]
     out_path = artifact_path(out_dir, f"{base}_edit")
-    if mode == "via":
-        requested = targets if places and len(places) > 1 else [(zlat, zlon)]
-        if not waypoints_in_order(result.points, requested, WAYPOINT_TOLERANCE_M):
-            result.warnings.append("The routed geometry did not visit every requested waypoint in order.")
 
     verbs = {"via": "via", "avoid": "around", "extend": "",
              "shorten": "", "move_start": "start at",
@@ -289,8 +310,7 @@ def _run_edit(route_path: str, place: str | None,
             message += " Verified: no longer rides along it."
     elif mode == "avoid":
         # verify the OUTCOME: does the final route actually clear the zone?
-        min_d = min(segment_projection((zlat, zlon), a, b)[0]
-                    for a, b in zip(result.points, result.points[1:]))
+        min_d = _nearest_m(result.points, (zlat, zlon))
         if min_d >= radius_m:
             if ok is True:
                 message += " Verified clear of the area."
