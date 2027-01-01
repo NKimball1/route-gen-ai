@@ -15,6 +15,7 @@ from tests.test_service_honesty import _install_parse, _parse, _router_up
 # about 6 km north through Madison and back, so there is room to edit
 TRACK = ([(43.0700 + i * 0.001, -89.3900, 260.0) for i in range(30)]
          + [(43.0990 - i * 0.001, -89.3800, 260.0) for i in range(30)])
+BUSY = "operation killed by thread-priority-watchdog after 0 seconds\n"     # brouter.de, 2027-01-01
 MIDDLE = (43.0850, -89.3900, "Tenney Park")
 
 
@@ -32,6 +33,8 @@ def run(monkeypatch, tmp_path):
     _router_up(monkeypatch)
     monkeypatch.setattr("routes.edit_service.geocode_flexible", lambda place, **kw: MIDDLE)
 
+    monkeypatch.setattr("routes.providers.BRouterProvider.BUSY_WAIT_S", 0)
+
     def go(request, failure):
         def get(*a, **k):
             raise failure
@@ -45,6 +48,12 @@ def run(monkeypatch, tmp_path):
     return go
 
 
+def too_busy():
+    response = requests.Response()
+    response.status_code, response._content = 400, BUSY.encode()
+    return requests.HTTPError("400", response=response)
+
+
 EDITS = {"extend": edit(miles_delta=2), "shorten": edit(mode="shorten", miles_delta=1),
          "via": edit(mode="via", place="Tenney Park"),
          "avoid": edit(mode="avoid", place="Tenney Park"),
@@ -52,8 +61,8 @@ EDITS = {"extend": edit(miles_delta=2), "shorten": edit(mode="shorten", miles_de
 
 
 @pytest.mark.parametrize("request_", EDITS.values(), ids=EDITS.keys())
-@pytest.mark.parametrize("failure", [requests.ConnectionError("refused"), requests.Timeout("slow")],
-                         ids=["refused", "timeout"])
+@pytest.mark.parametrize("failure", [requests.ConnectionError("refused"), requests.Timeout("slow"), too_busy()],
+                         ids=["refused", "timeout", "busy"])
 def test_a_router_that_dies_mid_edit_is_named(run, request_, failure):
     summary = run(request_, failure).lower()
     assert "routing server" in summary and "nothing is wrong with your request" in summary

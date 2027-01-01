@@ -17,6 +17,7 @@ import os
 import re
 import socket
 import sys
+import time
 from typing import Callable, Sequence
 
 import requests
@@ -138,6 +139,13 @@ def brouter_reachable(base_url: str, timeout_s: float = 1.0) -> bool:
         return False
 
 
+def _too_busy(error: Exception) -> bool:
+    """Whether BRouter dropped the request because it was overloaded. It
+    answers 400, as it does for an impossible leg; only the text differs."""
+    response = getattr(error, "response", None)
+    return response is not None and "thread-priority-watchdog" in response.text
+
+
 class BRouterProvider:
     name: str = "brouter"
     # Real roads wander, so a routed loop runs longer than the geometric circle
@@ -147,6 +155,7 @@ class BRouterProvider:
     # Real roads run longer than the straight line to an outback turnaround.
     DETOUR_FACTOR: float = 1.3
     MAX_RESCALES: int = 2
+    BUSY_WAIT_S: float = 2.0
 
     def __init__(self, profile: str | None = None) -> None:
         # Self-hosted instance when BROUTER_URL is set (e.g.
@@ -161,10 +170,16 @@ class BRouterProvider:
             profile = ("fastbike-quiet" if "localhost" in self.base_url
                        else "fastbike-lowtraffic")
         self.profile: str = profile
-        # Set when a leg failed because the server never answered, so the
-        # caller can tell "the router is down" from "nothing met your
-        # constraints". Those two need different words to the user.
+        # Set when a leg failed because the server never answered, or was too
+        # busy to, so the caller can tell "the router is down" from "nothing
+        # met your constraints". Those two need different words to the user.
         self.unreachable: bool = False
+
+    def _get(self, params: dict[str, str | int]) -> requests.Response:
+        resp = requests.get(self.base_url, params=params, timeout=120)
+        checkpoint()
+        resp.raise_for_status()
+        return resp
 
     def route(self, waypoints: Sequence[LatLon],
               avoid: Sequence[NoGo] | None = None,
@@ -182,9 +197,16 @@ class BRouterProvider:
                                        for a in avoid)
         checkpoint()
         try:
-            resp = requests.get(self.base_url, params=params, timeout=120)
-            checkpoint()
-            resp.raise_for_status()
+            try:
+                resp = self._get(params)
+            except requests.HTTPError as e:
+                # not after a retry has failed: piling on won't help it
+                if self.unreachable or not _too_busy(e):
+                    raise
+                print("  The routing server is busy; trying once more.")
+                time.sleep(self.BUSY_WAIT_S)
+                checkpoint()
+                resp = self._get(params)
             feature = resp.json()["features"][0]
         except (requests.ConnectionError, requests.Timeout):
             self.unreachable = True
@@ -194,11 +216,15 @@ class BRouterProvider:
                   "is BRouter running? (start_brouter.cmd)", file=sys.stderr)
             return None
         except (requests.RequestException, KeyError, IndexError, ValueError) as e:
+            print(f"brouter request failed: {e}", file=sys.stderr)
+            if _too_busy(e):
+                self.unreachable = True
+                print("  The routing server is too busy right now.")
+                return None
             # HTTPError's text carries the full URL; the rider gets the status
             response = getattr(e, "response", None)
             reason = f"HTTP {response.status_code}" if response is not None else type(e).__name__
             print(f"  brouter: request failed ({reason})")
-            print(f"brouter request failed: {e}", file=sys.stderr)
             return None
         props = feature["properties"]
         points: Track = [(c[1], c[0], c[2] if len(c) > 2 else None)
