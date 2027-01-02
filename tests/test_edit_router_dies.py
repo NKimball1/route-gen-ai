@@ -3,7 +3,7 @@
 Edits check the router before they start. When it went down after that,
 "make it 5 miles longer" still answered "Couldn't find a good way to
 extend this route by that much", which sends the rider to change a request
-that was fine. New routes and interval searches already told the two apart.
+that was fine. New routes already told the two apart.
 """
 import pytest
 import requests

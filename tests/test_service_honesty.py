@@ -244,7 +244,7 @@ def test_short_interval_spot_discloses_the_lap_count(monkeypatch, tmp_path):
                         lambda url, timeout_s=1.0: True)
     short = Spot(straight(5500.0, 0.1), dist_from_start_m=100.0, bearing=0.0, score=0.5)
     monkeypatch.setattr("routes.spot_service.run_spot_search",
-                        lambda spec, out_dir=None: [short])
+                        lambda spec, **kw: [short])
 
     result = service.handle_request("2x20 threshold", workdir=str(tmp_path))
     label = result["candidates"][0]["label"]
@@ -265,7 +265,7 @@ def test_long_enough_interval_spot_says_nothing_about_laps(monkeypatch, tmp_path
                         lambda url, timeout_s=1.0: True)
     roomy = Spot(straight(12000.0, 0.1), dist_from_start_m=100.0, bearing=0.0, score=0.9)
     monkeypatch.setattr("routes.spot_service.run_spot_search",
-                        lambda spec, out_dir=None: [roomy])
+                        lambda spec, **kw: [roomy])
     result = service.handle_request("2x20 threshold", workdir=str(tmp_path))
     assert "laps per rep" not in result["candidates"][0]["label"]
 

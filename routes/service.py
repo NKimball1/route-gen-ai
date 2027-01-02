@@ -370,7 +370,9 @@ def _edit_request(edit: dict[str, Any], current: str | None,
 
 def _spot_request(iv: dict[str, Any], address: str, workdir: str) -> ServiceResult:
     from routes.intervals import IntervalSpec
-    from routes.spot_service import run_spot_search, spot_label, spot_warnings, spot_metrics
+    from routes.spot_service import (CUT_SHORT_MSG, run_spot_search, spot_label,
+                                     spot_warnings, spot_metrics)
+    from routes.providers import BRouterProvider
     from routes.power import DEFAULT_TOTAL_KG
     down = _router_preflight()
     if down:
@@ -379,7 +381,8 @@ def _spot_request(iv: dict[str, Any], address: str, workdir: str) -> ServiceResu
                         iv["max_travel_minutes"], watts=iv["watts"],
                         total_kg=iv["total_kg"] or DEFAULT_TOTAL_KG,
                         max_stops=iv["max_stops"])
-    spots = run_spot_search(spec, out_dir=workdir)
+    provider = BRouterProvider()
+    spots = run_spot_search(spec, out_dir=workdir, provider=provider)
     candidates: list[CandidateOut] = []
     for i, spot in enumerate(spots, 1):
         candidates.append({"label": f"#{i}: {spot_label(spec, spot)}",
@@ -389,6 +392,11 @@ def _spot_request(iv: dict[str, Any], address: str, workdir: str) -> ServiceResu
     if candidates:
         summary = (f"Found {len(candidates)} interval spot(s) - best: {candidates[0]['label']}. "
                    f"A {spec.rep_minutes:g}-minute {spec.kind} rep needs about {spec.rep_distance_m / METERS_PER_MILE:.1f} mi of road.")
+        if provider.unreachable:
+            warnings.append(CUT_SHORT_MSG)
+            summary += " " + CUT_SHORT_MSG
+    elif provider.unreachable:
+        summary = ROUTER_DOWN_MSG
     else:
         summary = "No verified suitable stretch found. Try a larger travel budget; a hard stop limit also requires traffic-control data."
     return {"kind": "interval_spot", "ok": ("partial" if warnings else True) if candidates else False,

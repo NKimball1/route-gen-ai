@@ -12,6 +12,8 @@ from routes.spec import METERS_PER_FOOT, METERS_PER_MILE
 from routes.storage import artifact_path
 
 OUT_DIR = os.path.join("output", "spots")
+CUT_SHORT_MSG = ("The routing server stopped responding partway, so some directions "
+                 "weren't searched. Try again once it's back to check them all.")
 
 
 def climb_ft_per_mile(s: Spot) -> float:
@@ -30,7 +32,10 @@ def where_lines(spots: list[Spot], lookup: Lookup = road_at) -> list[str]:
 
 
 def run_spot_search(spec: IntervalSpec, profile: str | None = None,
-                    out_dir: str = OUT_DIR, names: bool = True) -> list[Spot]:
+                    out_dir: str = OUT_DIR, names: bool = True,
+                    provider: BRouterProvider | None = None) -> list[Spot]:
+    """Pass a provider to read its `unreachable` afterwards: the router may
+    have died with some, or all, of the directions still to search."""
     lat, lon, place = geocode(spec.address)
     print(f"Start: {place} ({lat:.5f}, {lon:.5f})")
     sized = (f" at {spec.watts:.0f} W" if spec.watts else "")
@@ -39,8 +44,12 @@ def run_spot_search(spec: IntervalSpec, profile: str | None = None,
           f"~{spec.travel_radius_m / METERS_PER_MILE:.0f} mi "
           f"({spec.max_travel_minutes:.0f} min easy riding)...")
 
-    provider = BRouterProvider(profile=profile)
+    provider = provider or BRouterProvider(profile=profile)
     spots = find_spots(spec, lat, lon, provider)
+    if provider.unreachable:
+        print(CUT_SHORT_MSG)
+    if not spots and provider.unreachable:
+        return []
     if not spots:
         hint = (" or allow a stop (--max-stops)" if spec.max_stops is not None
                 else "")
